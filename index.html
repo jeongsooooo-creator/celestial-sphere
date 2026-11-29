@@ -89,7 +89,8 @@ small{display:block;color:#92a9c1;margin-top:7px}
   main > :is(.legend,small,details){order:6}
   body.embedded-local main{min-height:0;padding:0}
   body.embedded-local header,body.embedded-local .simulation-clock,
-  body.embedded-local .time-controls,body.embedded-local #object-controls{display:none}
+  body.embedded-local #object-controls{display:none}
+  body.embedded-local .setup-controls{flex-direction:column;align-items:center}
   body.embedded-local .sky-layout{order:1}
   body.embedded-local #help{order:2}
   body.embedded-local .setup-controls{order:3}
@@ -642,6 +643,10 @@ function simulatedTime(wallTime = Date.now()) {
   return simulatedAnchor+(wallTime-wallAnchor)*timeSpeed;
 }
 function changeSimulationSpeed(speed) {
+  if (new URLSearchParams(location.search).get('embeddedSky') === '1') {
+    parent.postMessage({type:'celestial-action',action:'speed',speed},location.origin);
+    return;
+  }
   const wallTime = Date.now();
   simulatedAnchor = simulatedTime(wallTime);
   wallAnchor = wallTime;
@@ -649,6 +654,10 @@ function changeSimulationSpeed(speed) {
   refreshBodies();
 }
 function shiftDay(direction) {
+  if (new URLSearchParams(location.search).get('embeddedSky') === '1') {
+    parent.postMessage({type:'celestial-action',action:'day',direction},location.origin);
+    return;
+  }
   simulatedAnchor += direction*millisecondsPerDay;
   refreshBodies();
 }
@@ -685,6 +694,10 @@ bindDayButton(document.querySelector('#day-back'),-1);
 bindDayButton(document.querySelector('#day-forward'),1);
 timeSpeedSelect.addEventListener('change',() => changeSimulationSpeed(Number(timeSpeedSelect.value)));
 document.querySelector('#time-now').onclick = () => {
+  if (new URLSearchParams(location.search).get('embeddedSky') === '1') {
+    parent.postMessage({type:'celestial-action',action:'now'},location.origin);
+    return;
+  }
   simulatedAnchor = wallAnchor = Date.now();
   timeSpeed = 1;
   timeSpeedSelect.value = '1';
@@ -1394,6 +1407,7 @@ if (embeddedLocal) {
     simulatedAnchor = data.simulatedAnchor;
     wallAnchor = data.wallAnchor;
     timeSpeed = data.timeSpeed;
+    timeSpeedSelect.value = String(data.timeSpeed);
     showPlanets.checked = data.planets;
     showStars.checked = data.stars;
     refreshBodies();
@@ -1405,7 +1419,20 @@ if (embeddedLocal) {
   setupMobileViews();
   compactScreen.addEventListener('change',setupMobileViews);
   window.addEventListener('message',event => {
-    if (event.origin === location.origin && event.source === mobileFrame.contentWindow && event.data?.type === 'celestial-height') {
+    if (event.origin !== location.origin || event.source !== mobileFrame.contentWindow) return;
+    if (event.data?.type === 'celestial-action') {
+      if (event.data.action === 'day' && [-1,1].includes(event.data.direction)) shiftDay(event.data.direction);
+      if (event.data.action === 'speed' && [1,10,100,1000].includes(event.data.speed)) {
+        timeSpeedSelect.value = String(event.data.speed);
+        changeSimulationSpeed(event.data.speed);
+      }
+      if (event.data.action === 'now') document.querySelector('#time-now').click();
+      mobileFrame.contentWindow.postMessage({
+        type:'celestial-sync',simulatedAnchor,wallAnchor,timeSpeed,
+        planets:showPlanets.checked,stars:showStars.checked
+      },location.origin);
+    }
+    if (event.data?.type === 'celestial-height') {
       mobileFrame.style.height = Math.ceil(event.data.height) + 'px';
     }
   });
