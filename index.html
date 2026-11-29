@@ -75,6 +75,21 @@ small{display:block;color:#92a9c1;margin-top:7px}
   .setup-controls{order:4}
   main > :is(.legend,small,details){order:5}
 }
+@media (max-width:600px){
+  #mobile-local-view{order:3;margin:14px 0 0;scroll-margin-top:8px}
+  #mobile-local-view h2{font-size:17px;margin:0 0 6px}
+  #mobile-local-frame{display:block;width:100%;height:700px;border:0;overflow:hidden}
+  main > #help{order:4}
+  .setup-controls{order:5}
+  main > :is(.legend,small,details){order:6}
+  body.embedded-local main{min-height:0;padding:0}
+  body.embedded-local header,body.embedded-local .simulation-clock,
+  body.embedded-local .time-controls,body.embedded-local #object-controls{display:none}
+  body.embedded-local .sky-layout{order:1}
+  body.embedded-local #help{order:2}
+  body.embedded-local .setup-controls{order:3}
+  body.embedded-local #inside-note{order:4}
+}
 </style>
 </head>
 <body>
@@ -121,6 +136,7 @@ small{display:block;color:#92a9c1;margin-top:7px}
 <div class="controls"><button type="button" id="turn-left" aria-label="왼쪽으로 회전" title="왼쪽으로 회전">↶</button><button type="button" id="turn-right" aria-label="오른쪽으로 회전" title="오른쪽으로 회전">↷</button><button type="button" id="out" aria-label="축소">−</button><output id="zoom" aria-label="확대율">100%</output><button type="button" id="in" aria-label="확대">+</button><button type="button" id="reset">초기화</button></div>
 </div>
 </div>
+<section id="mobile-local-view" hidden aria-label="관측지 하늘 보기"><h2>관측지 하늘 보기</h2><iframe id="mobile-local-frame" title="관측지 하늘 보기" scrolling="no"></iframe></section>
 <div class="legend" id="outside-legend"><span style="--color:#688bae">적경·적위 격자</span><span style="--color:#72e7ef">천구의 적도</span><span style="--color:#ffca73">황도</span><span style="--color:#c7abff">천구의 양극</span></div>
 <small id="outside-drag">좌우 드래그는 극축을 중심으로 천구를 돌립니다. 적위 +45° 이상 또는 −45° 이하인 극 부근에서 시작하면 극축의 방향을 바꿀 수 있습니다.</small>
 <small id="ephemeris"></small>
@@ -1333,8 +1349,65 @@ function selectView(isInside) {
   refreshBodies();
 }
 for (const toggle of [showPlanets,showStars]) toggle.addEventListener('change',refreshBodies);
-outsideButton.onclick = () => selectView(false);
-insideButton.onclick = () => selectView(true);
+const embeddedLocal = new URLSearchParams(location.search).get('embeddedSky') === '1';
+const mobileSection = document.querySelector('#mobile-local-view');
+const mobileFrame = document.querySelector('#mobile-local-frame');
+function setupMobileViews() {
+  if (embeddedLocal) return;
+  if (compactScreen.matches) {
+    mobileSection.hidden = false;
+    if (!mobileFrame.getAttribute('src')) {
+      const url = new URL(location.href);
+      url.searchParams.set('embeddedSky','1');
+      url.hash = '';
+      mobileFrame.src = url.href;
+    }
+    if (insideMode) selectView(false);
+  } else {
+    mobileSection.hidden = true;
+  }
+}
+outsideButton.onclick = () => {
+  if (compactScreen.matches && !embeddedLocal) {
+    canvas.scrollIntoView({behavior:'smooth',block:'start'});
+  } else selectView(false);
+};
+insideButton.onclick = () => {
+  if (compactScreen.matches && !embeddedLocal) {
+    mobileSection.scrollIntoView({behavior:'smooth',block:'start'});
+  } else selectView(true);
+};
+if (embeddedLocal) {
+  document.body.classList.add('embedded-local');
+  selectView(true);
+  window.addEventListener('message',event => {
+    if (event.origin !== location.origin || event.source !== parent || event.data?.type !== 'celestial-sync') return;
+    const data = event.data;
+    simulatedAnchor = data.simulatedAnchor;
+    wallAnchor = data.wallAnchor;
+    timeSpeed = data.timeSpeed;
+    showPlanets.checked = data.planets;
+    showStars.checked = data.stars;
+    refreshBodies();
+  });
+  const reportHeight = () => parent.postMessage({type:'celestial-height',height:document.querySelector('main').scrollHeight},location.origin);
+  new ResizeObserver(reportHeight).observe(document.querySelector('main'));
+  window.addEventListener('load',reportHeight);
+} else {
+  setupMobileViews();
+  compactScreen.addEventListener('change',setupMobileViews);
+  window.addEventListener('message',event => {
+    if (event.origin === location.origin && event.source === mobileFrame.contentWindow && event.data?.type === 'celestial-height') {
+      mobileFrame.style.height = Math.ceil(event.data.height) + 'px';
+    }
+  });
+  setInterval(() => {
+    if (compactScreen.matches && mobileFrame.contentWindow) mobileFrame.contentWindow.postMessage({
+      type:'celestial-sync',simulatedAnchor,wallAnchor,timeSpeed,
+      planets:showPlanets.checked,stars:showStars.checked
+    },location.origin);
+  },1000);
+}
 observerForm.addEventListener('submit',event => {
   event.preventDefault();
   latitude = latitudeInput.valueAsNumber;
