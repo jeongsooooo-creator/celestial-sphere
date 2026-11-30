@@ -60,11 +60,11 @@ details{font-size:12px;color:#a9bfd6;margin-top:4px}
 small{display:block;color:#92a9c1;margin-top:7px}
 @media (max-width:600px){
   html,body{touch-action:pan-x pan-y}
-  main{height:auto;min-height:100svh;padding:6px 8px 12px}
-  .title-row{flex-wrap:nowrap;gap:4px}
+  main{height:auto;min-height:100svh;padding:calc(20px + env(safe-area-inset-top, 0px)) 8px 12px}
+  .title-row{flex-wrap:nowrap;gap:4px;scroll-margin-top:calc(20px + env(safe-area-inset-top, 0px))}
   .title-row h1{flex:none;font-size:clamp(16px,5vw,23px);margin:6px 0}
   .title-row .view-controls{flex-wrap:nowrap;gap:4px;margin:0 0 0 auto}
-  .view-controls button{font-size:clamp(10px,3vw,13px);padding:4px 5px;white-space:nowrap}
+  .view-controls button{font-size:clamp(12px,3.4vw,15px);padding:4px 5px;white-space:nowrap}
   .simulation-clock{order:1;text-align:center;margin:2px 0;font-size:14px}
   .sky-layout{order:2;flex:none}
   .stage{flex:none;height:clamp(250px,110vw,560px);border-radius:12px}
@@ -76,12 +76,12 @@ small{display:block;color:#92a9c1;margin-top:7px}
   main > :is(.legend,small,details){order:5}
 }
 @media (max-width:600px){
-  #mobile-local-view{order:7;margin:20px 0 0;scroll-margin-top:8px}
+  #mobile-local-view{order:7;margin:20px 0 0;scroll-margin-top:calc(20px + env(safe-area-inset-top, 0px))}
   .title-row h1{font-size:0}
   .title-row h1::after{content:"천구 밖에서 보기";font-size:clamp(16px,5vw,23px)}
   #outside-mode{display:none}
   .mobile-view-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .mobile-view-heading button{font-size:clamp(10px,3vw,13px);padding:4px 5px;white-space:nowrap}
+  .mobile-view-heading button{font-size:clamp(12px,3.4vw,15px);padding:4px 5px;white-space:nowrap}
   #mobile-local-view h2{font-size:17px;margin:0 0 6px}
   #mobile-local-frame{display:block;width:100%;height:700px;border:0;overflow:hidden}
   main > #help{order:4}
